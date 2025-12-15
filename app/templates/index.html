@@ -1,0 +1,146 @@
+{% extends "base.html" %}
+
+{% block title %}Dashboard · Seven Wonders{% endblock %}
+
+{% block content %}
+  <section class="grid vertical">
+    <article class="card">
+      <h2>Overall Summary</h2>
+      <ul class="stat-list">
+        <li><span>Total Games</span><strong>{{ summary.games_count }}</strong></li>
+        <li><span>Average Score</span><strong>{{ '%.1f'|format(summary.average_score) }}</strong></li>
+        <li>
+          <span>Highest Score</span>
+          <strong>
+            {{ summary.highest_score }}{% if summary.highest_player %} [{{ summary.highest_player }}]{% endif %}
+          </strong>
+        </li>
+        <li>
+          <span>Lowest Score</span>
+          <strong>
+            {{ summary.lowest_score }}{% if summary.lowest_player %} [{{ summary.lowest_player }}]{% endif %}
+          </strong>
+        </li>
+      </ul>
+      <a class="button" href="{{ url_for('new_game_form') }}">Record New Game</a>
+    </article>
+
+    <article class="card">
+      <h2>Charts</h2>
+      {% if charts.extremes %}
+        <div class="chart" data-title="Score Extremes">{{ charts.extremes | safe }}</div>
+      {% endif %}
+      {% if charts.distribution %}
+        <div class="chart" data-title="Score Distribution">{{ charts.distribution | safe }}</div>
+      {% endif %}
+      {% if not charts.extremes and not charts.distribution %}
+        <p>No charts available yet. Record a game to generate analytics.</p>
+      {% endif %}
+    </article>
+  </section>
+
+  <section class="card">
+    <h2>Player Leaderboard</h2>
+    {% if aggregates %}
+      <table>
+        <thead>
+          <tr>
+            <th>Player</th>
+            <th>Games</th>
+            <th>Wins</th>
+            <th>Win Rate</th>
+            <th>Average</th>
+            <th>High</th>
+            <th>Low</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for aggregate in aggregates %}
+            <tr>
+              <td>{{ aggregate.name }}</td>
+              <td>{{ aggregate.games_played }}</td>
+              <td>{{ aggregate.wins }}</td>
+              <td>{{ '%.0f%%'|format(aggregate.win_rate * 100) }}</td>
+              <td>{{ '%.1f'|format(aggregate.average_score) }}</td>
+              <td>{{ aggregate.highest_score }}</td>
+              <td>{{ aggregate.lowest_score }}</td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    {% else %}
+      <p>No player stats yet.</p>
+    {% endif %}
+  </section>
+
+  <section class="card">
+    <h2>Category Preferences</h2>
+    {% if category_preferences %}
+      <table>
+        <thead>
+          <tr>
+            <th>Category</th>
+            <th>Highest Score</th>
+            <th>Consistent Performer</th>
+            <th>Runner-Up</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for preference in category_preferences %}
+            <tr>
+              <td>{{ preference.category }}</td>
+              <td>
+                {% if preference.highest_score_player %}
+                  {{ preference.highest_score_player }} ({{ preference.highest_score }})
+                {% else %}
+                  —
+                {% endif %}
+              </td>
+              <td>
+                {% if preference.consistent_player %}
+                  {{ preference.consistent_player }} (avg {{ '%.2f'|format(preference.consistent_average) }}, {{ '%.0f%%'|format(preference.above_average_rate * 100) }} above avg)
+                {% else %}
+                  —
+                {% endif %}
+              </td>
+              <td>
+                {% if preference.secondary_consistent_player %}
+                  {{ preference.secondary_consistent_player }} (avg {{ '%.2f'|format(preference.secondary_consistent_average) }}, {{ '%.0f%%'|format(preference.secondary_above_average_rate * 100) }} above avg)
+                {% else %}
+                  —
+                {% endif %}
+              </td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    {% else %}
+      <p>No category data yet.</p>
+    {% endif %}
+  </section>
+
+  <section class="card">
+    <h2>Recent Games</h2>
+    {% if recent_games %}
+      <ul class="recent-games">
+        {% for game in recent_games %}
+          <li>
+            <div class="game-meta">
+              {% if game.notes %}<span>{{ game.notes }}</span>{% endif %}
+            </div>
+            <ol>
+              {% for player in game.players %}
+                <li>
+                  <span class="player-name">{{ player.name }}</span>
+                  <span class="player-score">{{ player.total_score }} pts</span>
+                </li>
+              {% endfor %}
+            </ol>
+          </li>
+        {% endfor %}
+      </ul>
+    {% else %}
+      <p>No games recorded yet. <a href="{{ url_for('new_game_form') }}">Add the first one</a>.</p>
+    {% endif %}
+  </section>
+{% endblock %}

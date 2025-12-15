@@ -1,0 +1,96 @@
+{% extends "base.html" %}
+
+{% block title %}Record Game · Seven Wonders{% endblock %}
+
+{% block content %}
+  <section class="record-game-layout">
+    <article class="card">
+      <h2>Record a New Game</h2>
+      <p>Provide the scores for each player and submit to update analytics.</p>
+
+      {% if error %}
+        <div class="alert alert-error">{{ error }}</div>
+      {% elif success %}
+        <div class="alert alert-success">{{ success }}</div>
+      {% endif %}
+
+      <form method="post" action="{{ url_for('submit_game') }}" id="game-entry-form">
+        <fieldset>
+          <label for="notes">Notes</label>
+          <textarea id="notes" name="notes" rows="2" placeholder="Optional notes">{{ notes_value }}</textarea>
+        </fieldset>
+
+        <h3>Players</h3>
+        <table class="entry-table" id="players-table">
+          <thead>
+            <tr>
+              <th>Name</th>
+              {% for field in score_fields %}
+                 <th>{{ field.title() }}</th>
+              {% endfor %}
+            </tr>
+          </thead>
+          <tbody>
+            {% for row in player_rows %}
+              <tr class="player-row">
+                <td>
+                  <select name="player_name" class="player-select">
+                    <option value="">-- Select player --</option>
+                    {% if row.name and row.name not in player_choices %}
+                      <option value="{{ row.name }}" selected>{{ row.name }}</option>
+                    {% endif %}
+                    {% for choice in player_choices %}
+                      <option value="{{ choice }}"{% if choice == row.name %} selected{% endif %}>{{ choice }}</option>
+                    {% endfor %}
+                  </select>
+                </td>
+                {% for field in score_fields %}
+                  <td><input type="number" name="{{ field }}" value="{{ row[field] }}" /></td>
+                {% endfor %}
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+
+        <div class="form-actions">
+          <button type="button" class="button secondary" id="add-player">Add Player</button>
+          <button type="submit" class="button primary">Save Game</button>
+        </div>
+      </form>
+    </article>
+  </section>
+
+  <section class="record-game-layout">
+    <aside class="card manage-players">
+      <h3>Create New Player</h3>
+      <p>Add missing players here so everyone can pick the correct name.</p>
+      {% if player_success %}
+        <div class="alert alert-success">{{ player_success }}</div>
+      {% endif %}
+      {% if player_error %}
+        <div class="alert alert-error">{{ player_error }}</div>
+      {% endif %}
+      <form method="post" action="{{ url_for('create_player') }}" class="form-stack">
+        <label for="new_player_name">Player name</label>
+        <input type="text" id="new_player_name" name="new_player_name" required />
+        <button type="submit" class="button">Create Player</button>
+      </form>
+    </aside>
+  </section>
+
+  <template id="player-row-template">
+    <tr class="player-row">
+      <td>
+        <select name="player_name" class="player-select">
+          <option value="">-- Select player --</option>
+          {% for choice in player_choices %}
+            <option value="{{ choice }}">{{ choice }}</option>
+          {% endfor %}
+        </select>
+      </td>
+      {% for field in score_fields %}
+        <td><input type="number" name="{{ field }}" value="" /></td>
+      {% endfor %}
+    </tr>
+  </template>
+{% endblock %}
