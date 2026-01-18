@@ -163,9 +163,10 @@ async def index(request: Request, session: Session = Depends(get_session)):
     aggregates = get_player_aggregates(session)
     category_preferences = get_category_preferences(session)
     recent_games = get_recent_games(session, limit=DASHBOARD_RECENT_GAMES_LIMIT)
+    all_games = get_recent_games(session, limit=10000)
 
     extremes_path = render_player_extrema_bars(aggregates, output_dir=PLOTS_DIR)
-    distribution_path = render_player_score_distributions(recent_games, output_dir=PLOTS_DIR)
+    distribution_path = render_player_score_distributions(all_games, output_dir=PLOTS_DIR)
 
     context: Dict[str, object] = {
         "page_title": settings.app_name,

@@ -62,6 +62,7 @@ def render_player_score_distributions(
 		return None
 
 	df = pd.DataFrame(rows)
-	fig = px.box(df, x="name", y="score", color="name", title="Score Distribution by Player")
+	fig = px.box(df, x="name", y="score", color="name", title="Score Distribution by Player", points="all")
 	fig.update_layout(xaxis_title="Player", yaxis_title="Score", showlegend=False)
+	fig.update_traces(boxmean=True)
 	return _save_figure(fig, "player_score_distribution.html", output_dir)
