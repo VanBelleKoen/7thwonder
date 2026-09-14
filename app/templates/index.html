@@ -3,52 +3,92 @@
 {% block title %}Dashboard · Seven Wonders{% endblock %}
 
 {% block content %}
-  <section class="grid vertical">
-    <article class="card">
-      <h2>Overall Summary</h2>
-      <ul class="stat-list">
-        <li><span>Total Games</span><strong>{{ summary.games_count }}</strong></li>
-        <li><span>Average Score</span><strong>{{ '%.1f'|format(summary.average_score) }}</strong></li>
-        <li>
-          <span>Highest Score</span>
-          <strong>
-            {{ summary.highest_score }}{% if summary.highest_player %} [{{ summary.highest_player }}]{% endif %}
-          </strong>
-        </li>
-        <li>
-          <span>Lowest Score</span>
-          <strong>
-            {{ summary.lowest_score }}{% if summary.lowest_player %} [{{ summary.lowest_player }}]{% endif %}
-          </strong>
-        </li>
-      </ul>
-      <a class="button" href="{{ url_for('new_game_form') }}">Record New Game</a>
-    </article>
+  <section class="dashboard-intro">
+    <div>
+      <p class="eyebrow">The weekly table report</p>
+      <h2>Track the table.<br /><em>Know the story.</em></h2>
+      <p class="intro-copy">A living record of every wonder, comeback, and suspiciously strong science score.</p>
+    </div>
+    <a class="button button-accent" href="{{ url_for('new_game_form') }}">Record New Game <span aria-hidden="true">+</span></a>
+  </section>
 
-    <article class="card">
-      <h2>Charts</h2>
+  <section class="stats-grid" aria-label="Overall summary">
+    <h2 class="visually-hidden">Overall Summary</h2>
+    <article class="stat-card stat-card-primary">
+      <span class="stat-label">Games played</span>
+      <strong>{{ summary.games_count }}</strong>
+      <span class="stat-detail">Across the whole table</span>
+    </article>
+    <article class="stat-card">
+      <span class="stat-label">Average score</span>
+      <strong>{{ '%.1f'|format(summary.average_score) }}</strong>
+      <span class="stat-detail">The table baseline</span>
+    </article>
+    <article class="stat-card">
+      <span class="stat-label">High score</span>
+      <strong>{{ summary.highest_score }}</strong>
+      <span class="stat-detail">{% if summary.highest_player %}by {{ summary.highest_player }}{% else %}Waiting for a champion{% endif %}</span>
+    </article>
+    <article class="stat-card">
+      <span class="stat-label">Low score</span>
+      <strong>{{ summary.lowest_score }}</strong>
+      <span class="stat-detail">{% if summary.lowest_player %}by {{ summary.lowest_player }}{% else %}Waiting for a first game{% endif %}</span>
+    </article>
+    <article class="stat-card stat-card-margin">
+      <span class="stat-label">Average win margin</span>
+      <strong>{{ '%.1f'|format(summary.average_win_margin) }}</strong>
+      <span class="stat-detail">{{ summary.closest_win_margin }} pts was the closest</span>
+    </article>
+  </section>
+
+  <section class="analytics-grid">
+    <article class="card chart-card chart-card-wide">
+      <div class="section-heading">
+        <div>
+          <p class="eyebrow">Score range</p>
+          <h2>Who reaches the heights?</h2>
+        </div>
+        <span class="section-index">01</span>
+      </div>
       {% if charts.extremes %}
         <div class="chart" data-title="Score Extremes">{{ charts.extremes | safe }}</div>
+      {% else %}
+        <p class="empty-state">No score range yet. Record a game to generate analytics.</p>
       {% endif %}
+    </article>
+    <article class="card chart-card">
+      <div class="section-heading">
+        <div>
+          <p class="eyebrow">Consistency</p>
+          <h2>How steady is the table?</h2>
+        </div>
+        <span class="section-index">02</span>
+      </div>
       {% if charts.distribution %}
         <div class="chart" data-title="Score Distribution">{{ charts.distribution | safe }}</div>
-      {% endif %}
-      {% if not charts.extremes and not charts.distribution %}
-        <p>No charts available yet. Record a game to generate analytics.</p>
+      {% else %}
+        <p class="empty-state">No distribution yet. Record a game to generate analytics.</p>
       {% endif %}
     </article>
   </section>
 
-  <section class="card">
-    <h2>Player Leaderboard</h2>
+  <section class="card data-card">
+    <div class="section-heading">
+      <div>
+        <p class="eyebrow">Standings</p>
+          <h2>Player Leaderboard</h2>
+      </div>
+      <span class="section-index">03</span>
+    </div>
     {% if aggregates %}
-      <table>
+      <div class="table-wrap"><table>
         <thead>
           <tr>
             <th>Player</th>
             <th>Games</th>
             <th>Wins</th>
             <th>Win Rate</th>
+            <th>Consistency</th>
             <th>Average</th>
             <th>High</th>
             <th>Low</th>
@@ -61,22 +101,65 @@
               <td>{{ aggregate.games_played }}</td>
               <td>{{ aggregate.wins }}</td>
               <td>{{ '%.0f%%'|format(aggregate.win_rate * 100) }}</td>
+              <td>{{ '%.1f'|format(aggregate.score_consistency) }}</td>
               <td>{{ '%.1f'|format(aggregate.average_score) }}</td>
               <td>{{ aggregate.highest_score }}</td>
               <td>{{ aggregate.lowest_score }}</td>
             </tr>
           {% endfor %}
         </tbody>
-      </table>
+      </table></div>
     {% else %}
       <p>No player stats yet.</p>
     {% endif %}
   </section>
 
-  <section class="card">
-    <h2>Category Preferences</h2>
+  <section class="card data-card">
+    <div class="section-heading">
+      <div>
+        <p class="eyebrow">Wonder boards</p>
+        <h2>Which boards deliver?</h2>
+      </div>
+      <span class="section-index">04</span>
+    </div>
+    {% if wonder_aggregates %}
+      <div class="table-wrap"><table>
+        <thead>
+          <tr>
+            <th>Wonder board</th>
+            <th>Games</th>
+            <th>Wins</th>
+            <th>Win Rate</th>
+            <th>Average Score</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for wonder in wonder_aggregates %}
+            <tr>
+              <td>{{ wonder.wonder_board }}</td>
+              <td>{{ wonder.games_played }}</td>
+              <td>{{ wonder.wins }}</td>
+              <td>{{ '%.0f%%'|format(wonder.win_rate * 100) }}</td>
+              <td>{{ '%.1f'|format(wonder.average_score) }}</td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table></div>
+    {% else %}
+      <p class="empty-state">Add wonder boards while recording games to compare them here.</p>
+    {% endif %}
+  </section>
+
+  <section class="card data-card">
+    <div class="section-heading">
+      <div>
+        <p class="eyebrow">Playing style</p>
+          <h2>Category Preferences</h2>
+      </div>
+      <span class="section-index">05</span>
+    </div>
     {% if category_preferences %}
-      <table>
+      <div class="table-wrap"><table>
         <thead>
           <tr>
             <th>Category</th>
@@ -113,14 +196,20 @@
             </tr>
           {% endfor %}
         </tbody>
-      </table>
+      </table></div>
     {% else %}
       <p>No category data yet.</p>
     {% endif %}
   </section>
 
-  <section class="card">
-    <h2>Recent Games</h2>
+  <section class="card data-card recent-card">
+    <div class="section-heading">
+      <div>
+        <p class="eyebrow">Latest results</p>
+          <h2>Recent Games</h2>
+      </div>
+      <span class="section-index">06</span>
+    </div>
     {% if recent_games %}
       <ul class="recent-games">
         {% for game in recent_games %}

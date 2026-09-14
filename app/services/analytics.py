@@ -5,6 +5,7 @@ from __future__ import annotations
 from collections import defaultdict
 from dataclasses import dataclass
 from datetime import datetime
+from math import sqrt
 from typing import Dict, Iterable, List, Optional
 
 from sqlalchemy import case, func
@@ -22,6 +23,16 @@ class PlayerAggregate:
 	highest_score: int
 	lowest_score: int
 	win_rate: float
+	score_consistency: float = 0.0
+
+
+@dataclass
+class WonderAggregate:
+	wonder_board: str
+	games_played: int
+	wins: int
+	average_score: float
+	win_rate: float
 
 
 @dataclass
@@ -33,6 +44,9 @@ class ScoreSummary:
 	games_count: int
 	highest_player: Optional[str]
 	lowest_player: Optional[str]
+	average_win_margin: float = 0.0
+	closest_win_margin: int = 0
+	widest_win_margin: int = 0
 
 
 @dataclass
@@ -48,9 +62,9 @@ class CategoryPreference:
 	secondary_above_average_rate: float
 
 
-def _player_stats_from_rows(rows: Iterable[tuple[str, int, int]]) -> Dict[str, List[int]]:
+def _player_stats_from_rows(rows: Iterable[tuple[str, int, int, int]]) -> Dict[str, List[int]]:
 	result: Dict[str, List[int]] = defaultdict(list)
-	for name, total_score, rank in rows:
+	for name, total_score, _, _ in rows:
 		result[name].append(total_score)
 	return result
 
@@ -79,6 +93,16 @@ def get_overall_summary(session: Session) -> ScoreSummary:
 		.first()
 	)
 
+	game_scores = session.query(GamePlayer.game_id, GamePlayer.total_score).all()
+	scores_by_game: Dict[int, List[int]] = defaultdict(list)
+	for game_id, total_score in game_scores:
+		scores_by_game[game_id].append(int(total_score))
+	win_margins = [
+		sorted(scores, reverse=True)[0] - sorted(scores, reverse=True)[1]
+		for scores in scores_by_game.values()
+		if len(scores) >= 2
+	]
+
 	games_count = session.query(func.count(Game.id)).scalar() or 0
 
 	return ScoreSummary(
@@ -89,24 +113,27 @@ def get_overall_summary(session: Session) -> ScoreSummary:
 		games_count=games_count,
 		highest_player=highest_row[0] if highest_row else None,
 		lowest_player=lowest_row[0] if lowest_row else None,
+		average_win_margin=sum(win_margins) / len(win_margins) if win_margins else 0.0,
+		closest_win_margin=min(win_margins) if win_margins else 0,
+		widest_win_margin=max(win_margins) if win_margins else 0,
 	)
 
 
 def get_player_aggregates(session: Session) -> List[PlayerAggregate]:
 	raw_rows = (
-		session.query(Player.name, GamePlayer.total_score, GamePlayer.rank)
+		session.query(Player.name, GamePlayer.total_score, GamePlayer.rank, GamePlayer.game_id)
 		.join(GamePlayer, GamePlayer.player_id == Player.id)
 		.all()
 	)
 
-	rows: List[tuple[str, int, int]] = [
-		(name, int(total_score), int(rank))
-		for name, total_score, rank in raw_rows
+	rows: List[tuple[str, int, int, int]] = [
+		(name, int(total_score), int(rank), int(game_id))
+		for name, total_score, rank, game_id in raw_rows
 	]
 
 	stats = _player_stats_from_rows(rows)
 	win_counts = defaultdict(int)
-	for name, _, rank in rows:
+	for name, _, rank, _ in rows:
 		if rank == 1:
 			win_counts[name] += 1
 
@@ -115,19 +142,49 @@ def get_player_aggregates(session: Session) -> List[PlayerAggregate]:
 		games_played = len(scores)
 		wins = win_counts[name]
 		win_rate = wins / games_played if games_played else 0.0
+		mean_score = sum(scores) / games_played
+		score_consistency = sqrt(sum((score - mean_score) ** 2 for score in scores) / games_played)
 		aggregates.append(
 			PlayerAggregate(
 				name=name,
 				games_played=games_played,
 				wins=wins,
-				average_score=sum(scores) / games_played,
+				average_score=mean_score,
 				highest_score=max(scores),
 				lowest_score=min(scores),
 				win_rate=win_rate,
+				score_consistency=score_consistency,
 			)
 		)
 
-	return sorted(aggregates, key=lambda item: item.average_score, reverse=True)
+	return sorted(aggregates, key=lambda item: (-item.win_rate, -item.average_score, item.name))
+
+
+def get_wonder_aggregates(session: Session) -> List[WonderAggregate]:
+	rows = (
+		session.query(GamePlayer.wonder_board, GamePlayer.total_score, GamePlayer.rank)
+		.filter(GamePlayer.wonder_board.isnot(None), GamePlayer.wonder_board != "")
+		.all()
+	)
+	by_wonder: Dict[str, List[tuple[int, int]]] = defaultdict(list)
+	for wonder_board, total_score, rank in rows:
+		by_wonder[wonder_board].append((int(total_score), int(rank)))
+
+	aggregates = []
+	for wonder_board, entries in by_wonder.items():
+		games_played = len(entries)
+		wins = sum(1 for _, rank in entries if rank == 1)
+		aggregates.append(
+			WonderAggregate(
+				wonder_board=wonder_board,
+				games_played=games_played,
+				wins=wins,
+				average_score=sum(score for score, _ in entries) / games_played,
+				win_rate=wins / games_played,
+			)
+		)
+
+	return sorted(aggregates, key=lambda item: (-item.win_rate, -item.average_score, item.wonder_board))
 
 
 def get_recent_games(session: Session, limit: int = 10) -> List[dict]:
@@ -150,6 +207,7 @@ def get_recent_games(session: Session, limit: int = 10) -> List[dict]:
 				"players": [
 					{
 						"name": gp.player.name if gp.player else "Unknown",
+						"wonder_board": gp.wonder_board,
 						"total_score": gp.total_score,
 						"rank": gp.rank,
 					}

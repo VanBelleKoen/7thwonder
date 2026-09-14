@@ -25,6 +25,7 @@
           <thead>
             <tr>
               <th>Name</th>
+              <th>Wonder board</th>
               {% for field in score_fields %}
                  <th>{{ field.title() }}</th>
               {% endfor %}
@@ -44,6 +45,7 @@
                     {% endfor %}
                   </select>
                 </td>
+                <td><input type="text" name="wonder_board" value="{{ row.wonder_board }}" placeholder="Optional" /></td>
                 {% for field in score_fields %}
                   <td><input type="number" name="{{ field }}" value="{{ row[field] }}" /></td>
                 {% endfor %}
@@ -88,6 +90,7 @@
           {% endfor %}
         </select>
       </td>
+      <td><input type="text" name="wonder_board" value="" placeholder="Optional" /></td>
       {% for field in score_fields %}
         <td><input type="number" name="{{ field }}" value="" /></td>
       {% endfor %}

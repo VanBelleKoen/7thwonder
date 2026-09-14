@@ -67,6 +67,7 @@ class GamePlayer(Base):
     player_id: Mapped[int] = mapped_column(
         ForeignKey("players.id", ondelete="CASCADE"), nullable=False
     )
+    wonder_board: Mapped[Optional[str]] = mapped_column(String(120), nullable=True)
     total_score: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
     rank: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
 

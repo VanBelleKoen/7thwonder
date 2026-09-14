@@ -19,12 +19,14 @@ from .schemas import (
     RecentGame,
     RecentGamePlayer,
     ScoreSummaryResponse,
+    WonderAggregateResponse,
 )
 from .services.analytics import (
     get_category_preferences,
     get_overall_summary,
     get_player_aggregates,
     get_recent_games,
+    get_wonder_aggregates,
 )
 from .services.charts import render_player_extrema_bars, render_player_score_distributions
 from .services.game_entry import record_game
@@ -80,7 +82,7 @@ def _load_plot_html(path: Optional[Path]) -> Optional[str]:
 def _empty_player_rows(count: int = DEFAULT_PLAYER_ROWS) -> List[Dict[str, int | str]]:
     rows: List[Dict[str, int | str]] = []
     for _ in range(count):
-        row: Dict[str, int | str] = {"name": ""}
+        row: Dict[str, int | str] = {"name": "", "wonder_board": ""}
         for field in SCORE_FIELDS:
             row[field] = ""
         rows.append(row)
@@ -90,7 +92,7 @@ def _empty_player_rows(count: int = DEFAULT_PLAYER_ROWS) -> List[Dict[str, int |
 def _pad_rows(rows: List[Dict[str, int | str]], minimum: int = DEFAULT_PLAYER_ROWS) -> List[Dict[str, int | str]]:
     padded = list(rows)
     while len(padded) < minimum:
-        padded.append({"name": "", **{field: "" for field in SCORE_FIELDS}})
+        padded.append({"name": "", "wonder_board": "", **{field: "" for field in SCORE_FIELDS}})
     return padded
 
 
@@ -102,6 +104,7 @@ def _get_player_choices(session: Session) -> List[str]:
 async def _parse_game_form(request: Request) -> Dict[str, object]:
     form = await request.form()
     names = form.getlist("player_name")
+    wonder_boards = form.getlist("wonder_board")
     notes = form.get("notes") or None
 
     score_columns = {field: form.getlist(field) for field in SCORE_FIELDS}
@@ -114,7 +117,8 @@ async def _parse_game_form(request: Request) -> Dict[str, object]:
             continue
 
         scores_dict: Dict[str, int] = {}
-        preserved_row: Dict[str, int | str] = {"name": name}
+        wonder_board = wonder_boards[index].strip() if index < len(wonder_boards) and wonder_boards[index] else ""
+        preserved_row: Dict[str, int | str] = {"name": name, "wonder_board": wonder_board}
         for field in SCORE_FIELDS:
             values = score_columns[field]
             value_str = values[index] if index < len(values) else "0"
@@ -133,6 +137,7 @@ async def _parse_game_form(request: Request) -> Dict[str, object]:
         players_inputs.append(
             PlayerScoreInput(
                 name=name,
+                wonder_board=wonder_board or None,
                 scores=ScoreBreakdownInput(**scores_dict),
             )
         )
@@ -161,6 +166,7 @@ async def index(request: Request, session: Session = Depends(get_session)):
 
     summary = get_overall_summary(session)
     aggregates = get_player_aggregates(session)
+    wonder_aggregates = get_wonder_aggregates(session)
     category_preferences = get_category_preferences(session)
     recent_games = get_recent_games(session, limit=DASHBOARD_RECENT_GAMES_LIMIT)
     all_games = get_recent_games(session, limit=10000)
@@ -172,6 +178,7 @@ async def index(request: Request, session: Session = Depends(get_session)):
         "page_title": settings.app_name,
         "summary": summary,
         "aggregates": aggregates,
+        "wonder_aggregates": wonder_aggregates,
         "category_preferences": category_preferences,
         "recent_games": _recent_games_for_template(recent_games),
         "charts": {
@@ -332,6 +339,12 @@ def api_summary(session: Session = Depends(get_session)) -> ScoreSummaryResponse
 def api_player_aggregates(session: Session = Depends(get_session)) -> List[PlayerAggregateResponse]:
     aggregates = get_player_aggregates(session)
     return [PlayerAggregateResponse.from_dataclass(item) for item in aggregates]
+
+
+@app.get("/api/analytics/wonders", response_model=List[WonderAggregateResponse], tags=["analytics"])
+def api_wonder_aggregates(session: Session = Depends(get_session)) -> List[WonderAggregateResponse]:
+    aggregates = get_wonder_aggregates(session)
+    return [WonderAggregateResponse.from_dataclass(item) for item in aggregates]
 
 
 @app.get("/api/analytics/recent-games", response_model=List[RecentGame], tags=["analytics"])

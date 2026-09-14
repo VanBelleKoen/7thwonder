@@ -58,20 +58,21 @@ def record_game(session: Session, payload: GameEntryPayload) -> GameEntryResult:
 	game = _create_game(session, payload.played_at, payload.notes)
 
 	ranked_payload = sorted(
-		((player.name, player.scores.total(), player.scores) for player in payload.players),
+		((player.name, player.scores.total(), player.scores, player.wonder_board) for player in payload.players),
 		key=lambda item: item[1],
 		reverse=True,
 	)
 
-	ranked_names = _assign_ranks((name, total) for name, total, _ in ranked_payload)
+	ranked_names = _assign_ranks((name, total) for name, total, _, _ in ranked_payload)
 	rank_lookup = {name: rank for name, _, rank in ranked_names}
 
 	results: List[GameEntryPlayerResult] = []
-	for name, total, scores in ranked_payload:
+	for name, total, scores, wonder_board in ranked_payload:
 		db_player = _get_or_create_player(session, name)
 		game_player = GamePlayer(
 			game_id=game.id,
 			player_id=db_player.id,
+			wonder_board=wonder_board,
 			total_score=total,
 			rank=rank_lookup[name],
 		)

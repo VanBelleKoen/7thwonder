@@ -7,7 +7,7 @@ from typing import List, Optional
 
 from pydantic import BaseModel, Field, field_validator
 
-from app.services.analytics import PlayerAggregate, ScoreSummary
+from app.services.analytics import PlayerAggregate, ScoreSummary, WonderAggregate
 
 
 class ScoreBreakdownInput(BaseModel):
@@ -37,6 +37,7 @@ class PlayerScoreInput(BaseModel):
 	"""Player record supplied during game entry."""
 
 	name: str = Field(min_length=1)
+	wonder_board: Optional[str] = Field(default=None, max_length=120)
 	scores: ScoreBreakdownInput
 
 	@field_validator("name")
@@ -92,6 +93,9 @@ class ScoreSummaryResponse(BaseModel):
 	games_count: int
 	highest_player: Optional[str]
 	lowest_player: Optional[str]
+	average_win_margin: float
+	closest_win_margin: int
+	widest_win_margin: int
 
 	@classmethod
 	def from_dataclass(cls, summary: ScoreSummary) -> "ScoreSummaryResponse":
@@ -103,6 +107,9 @@ class ScoreSummaryResponse(BaseModel):
 			games_count=summary.games_count,
 			highest_player=summary.highest_player,
 			lowest_player=summary.lowest_player,
+			average_win_margin=summary.average_win_margin,
+			closest_win_margin=summary.closest_win_margin,
+			widest_win_margin=summary.widest_win_margin,
 		)
 
 
@@ -116,6 +123,7 @@ class PlayerAggregateResponse(BaseModel):
 	highest_score: int
 	lowest_score: int
 	win_rate: float
+	score_consistency: float
 
 	@classmethod
 	def from_dataclass(cls, aggregate: PlayerAggregate) -> "PlayerAggregateResponse":
@@ -127,11 +135,31 @@ class PlayerAggregateResponse(BaseModel):
 			highest_score=aggregate.highest_score,
 			lowest_score=aggregate.lowest_score,
 			win_rate=aggregate.win_rate,
+			score_consistency=aggregate.score_consistency,
+		)
+
+
+class WonderAggregateResponse(BaseModel):
+	wonder_board: str
+	games_played: int
+	wins: int
+	average_score: float
+	win_rate: float
+
+	@classmethod
+	def from_dataclass(cls, aggregate: WonderAggregate) -> "WonderAggregateResponse":
+		return cls(
+			wonder_board=aggregate.wonder_board,
+			games_played=aggregate.games_played,
+			wins=aggregate.wins,
+			average_score=aggregate.average_score,
+			win_rate=aggregate.win_rate,
 		)
 
 
 class RecentGamePlayer(BaseModel):
 	name: str
+	wonder_board: Optional[str] = None
 	total_score: int
 	rank: int
 
